@@ -73,9 +73,23 @@ def main():
             "n": r["n"], "correct": k, "accuracy": r["accuracy"], "wilson_95": [lo, hi],
             "macro_f1": r["macro_f1"], "unparsed": r["unparsed"],
             "prediction_counts": dict(sorted(Counter(str(x["prediction"]) for x in recs).items())),
+            "correct_by_class": {
+                label: sum(x["prediction"] == x["label"] == label for x in recs) for label in LABELS
+            },
         }
         print(f"| `{r['condition']}` | {r['series']} | {r['statistics']} | {r['n']} "
               f"| {r['accuracy']:.3f} ({lo:.3f}–{hi:.3f}) | {fmt(r['macro_f1'])} | {fmt(r['unparsed'])} |")
+
+    # --- per-class accuracy ------------------------------------------------------
+    print("\n| Condition | " + " | ".join(LABELS) + " |")
+    print("|---|" + "---|" * len(LABELS))
+    for r in rows:
+        recs = by.get(r["condition"], [])
+        per_label = Counter(x["label"] for x in recs)
+        correct = analysis["conditions"][r["condition"]]["correct_by_class"]
+        print(f"| `{r['condition']}` | " + " | ".join(
+            f"{correct[label] / per_label[label]:.2f}" if per_label[label] else "-" for label in LABELS) + " |")
+    print("Share of each true class answered correctly (recall).")
 
     # --- swap conditions -------------------------------------------------------
     print("\n| Swap condition | Follows series | Follows statistics | Neither | Chance per column | Binomial p (series vs statistics) |")

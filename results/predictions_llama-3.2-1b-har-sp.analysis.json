@@ -4,6 +4,16 @@
   "no_stats": {
    "accuracy": 0.275,
    "correct": 110,
+   "correct_by_class": {
+    "biking": 46,
+    "lying": 0,
+    "running": 2,
+    "sitting": 15,
+    "standing": 6,
+    "walking": 36,
+    "walking_down": 2,
+    "walking_up": 3
+   },
    "macro_f1": 0.19146054847646166,
    "n": 400,
    "prediction_counts": {
@@ -25,6 +35,16 @@
   "noise_no_stats": {
    "accuracy": 0.125,
    "correct": 50,
+   "correct_by_class": {
+    "biking": 50,
+    "lying": 0,
+    "running": 0,
+    "sitting": 0,
+    "standing": 0,
+    "walking": 0,
+    "walking_down": 0,
+    "walking_up": 0
+   },
    "macro_f1": 0.027777777777777776,
    "n": 400,
    "prediction_counts": {
@@ -39,6 +59,16 @@
   "noise_signal": {
    "accuracy": 0.3625,
    "correct": 145,
+   "correct_by_class": {
+    "biking": 42,
+    "lying": 14,
+    "running": 40,
+    "sitting": 30,
+    "standing": 16,
+    "walking": 3,
+    "walking_down": 0,
+    "walking_up": 0
+   },
    "macro_f1": 0.2977454505829792,
    "n": 400,
    "prediction_counts": {
@@ -58,6 +88,16 @@
   "original": {
    "accuracy": 0.63,
    "correct": 252,
+   "correct_by_class": {
+    "biking": 44,
+    "lying": 12,
+    "running": 41,
+    "sitting": 43,
+    "standing": 34,
+    "walking": 44,
+    "walking_down": 18,
+    "walking_up": 16
+   },
    "macro_f1": 0.6114083054726431,
    "n": 400,
    "prediction_counts": {
@@ -79,6 +119,16 @@
   "shuffled_time": {
    "accuracy": 0.38,
    "correct": 152,
+   "correct_by_class": {
+    "biking": 43,
+    "lying": 11,
+    "running": 41,
+    "sitting": 34,
+    "standing": 18,
+    "walking": 5,
+    "walking_down": 0,
+    "walking_up": 0
+   },
    "macro_f1": 0.3148236282194849,
    "n": 400,
    "prediction_counts": {
@@ -98,6 +148,16 @@
   "signal_from_other": {
    "accuracy": 0.3875,
    "correct": 155,
+   "correct_by_class": {
+    "biking": 15,
+    "lying": 6,
+    "running": 38,
+    "sitting": 34,
+    "standing": 25,
+    "walking": 23,
+    "walking_down": 11,
+    "walking_up": 3
+   },
    "macro_f1": 0.3567899798343553,
    "n": 400,
    "prediction_counts": {
@@ -119,6 +179,16 @@
   "stats_from_other": {
    "accuracy": 0.175,
    "correct": 70,
+   "correct_by_class": {
+    "biking": 19,
+    "lying": 3,
+    "running": 11,
+    "sitting": 8,
+    "standing": 6,
+    "walking": 18,
+    "walking_down": 3,
+    "walking_up": 2
+   },
    "macro_f1": 0.1589896727132695,
    "n": 400,
    "prediction_counts": {

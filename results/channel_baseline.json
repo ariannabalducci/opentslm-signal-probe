@@ -1,0 +1,66 @@
+{
+  "classifier": "HistGradientBoostingClassifier(random_state=SEED)",
+  "n_train": 68542,
+  "n_test": 8222,
+  "n_balanced_subset": 400,
+  "library_versions": {
+    "python": "3.13.15",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.7.2"
+  },
+  "statistics_backend": "torch 2.15.0+cpu",
+  "models": {
+    "series only": {
+      "n_features": 93,
+      "test_accuracy": 0.6751398686450986,
+      "test_macro_f1": 0.6501211362556552,
+      "subset_accuracy": 0.6375,
+      "subset_macro_f1": 0.6467565083941716,
+      "per_class_recall_subset": {
+        "biking": 0.86,
+        "lying": 0.44,
+        "running": 0.66,
+        "sitting": 0.84,
+        "standing": 0.68,
+        "walking": 0.66,
+        "walking_down": 0.5,
+        "walking_up": 0.46
+      }
+    },
+    "statistics only": {
+      "n_features": 6,
+      "test_accuracy": 0.689491607881294,
+      "test_macro_f1": 0.6055568759875081,
+      "subset_accuracy": 0.5975,
+      "subset_macro_f1": 0.5859364658623368,
+      "per_class_recall_subset": {
+        "biking": 0.66,
+        "lying": 0.24,
+        "running": 0.82,
+        "sitting": 0.84,
+        "standing": 0.7,
+        "walking": 0.8,
+        "walking_down": 0.48,
+        "walking_up": 0.24
+      }
+    },
+    "series + statistics": {
+      "n_features": 99,
+      "test_accuracy": 0.760885429335928,
+      "test_macro_f1": 0.727019768327358,
+      "subset_accuracy": 0.7125,
+      "subset_macro_f1": 0.7065233248709674,
+      "per_class_recall_subset": {
+        "biking": 1.0,
+        "lying": 0.32,
+        "running": 0.82,
+        "sitting": 0.86,
+        "standing": 0.76,
+        "walking": 0.8,
+        "walking_down": 0.6,
+        "walking_up": 0.54
+      }
+    }
+  }
+}

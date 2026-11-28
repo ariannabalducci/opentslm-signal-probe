@@ -35,16 +35,42 @@ scikit-learn 1.9.1 fits a different gradient-boosting model (0.580 on the subset
 the versions used are recorded in `results/stats_baseline.json`. For scale, the
 OpenTSLM paper reports an F1 of about 65 on HAR-CoT.
 
-This does not show that OpenTSLM uses the shortcut, only that the shortcut exists
-and is strong. Two further facts make it worth testing:
+These numbers are not a flaw in the data: they are genuine physical information
+that OpenTSLM deliberately writes into the prompt. They are a *shortcut* only in
+the sense that they bypass the time-series encoder, and a strong text channel does
+not show that the model relies on it. The question is whether the encoder adds
+anything on top of them. Two further facts make it worth testing:
 
-* Gravity sets the mean of each axis, and the std tracks movement intensity: these
-  separate lying from standing and running from sitting without any temporal pattern.
+* Gravity sets the mean of each axis, and the std tracks movement intensity: with
+  no temporal pattern at all, the classifier above recognises `running` and
+  `sitting` (recall 0.82 and 0.84 on the subset), though not `lying` (0.24).
 * The training rationales were written by a teacher model that saw a plot of the
   window, a choice between two activities, and **the correct label**: the released
   `prompt` column ends with *You MUST end your response with "Answer: sitting":*
   (with the true class). A model trained on such rationales learns to produce a
   convincing story for a label, not necessarily to derive it from the signal.
+
+### How much each channel carries on its own
+
+If the normalised series carried little information, following the statistics
+would be the only sensible choice, not a preference. To check, the same
+gradient-boosting classifier is fitted on simple hand-made features of the
+z-normalised series (what the encoder sees: spectrum, autocorrelation,
+cross-axis correlation, skewness, kurtosis, extremes), on the six numbers, and on
+both (`python scripts/channel_baseline.py`, `results/channel_baseline.json`):
+
+| Gradient boosting on | Test accuracy | Test macro-F1 | Balanced subset accuracy | Balanced subset macro-F1 |
+|---|---|---|---|---|
+| z-normalised series only | 0.675 | 0.650 | 0.637 | 0.647 |
+| the 6 prompt numbers only | 0.689 | 0.606 | 0.598 | 0.586 |
+| both | **0.761** | **0.727** | **0.713** | **0.707** |
+
+The series alone is about as informative as the six numbers, and the two
+together are clearly better than either. The features are deliberately simple, so
+these are lower bounds on what each channel offers. They are also sensitive to
+float32 rounding: with the NumPy fallback for the statistics instead of torch, the
+subset accuracy is 0.620 for the series and 0.720 for both, so read them to about
+±0.02.
 
 ## The probe
 
@@ -77,8 +103,13 @@ Details that keep the comparison fair:
   commit 2968f4b).
 * Shuffling uses one permutation for all three axes, so each time step keeps its
   3-D acceleration vector and the stated statistics remain true.
-* Generation is greedy and runs one sample at a time through OpenTSLM's own
-  `generate`, the path its evaluation uses. A left-padded batched path exists, but
+* Generation runs one sample at a time through OpenTSLM's own `generate`, the
+  path its evaluation uses, with greedy decoding (`do_sample=False`). Called
+  without decoding arguments, `generate` inherits the base model's generation
+  config, which for Llama 3.2 samples (temperature 0.6, top-p 0.9). Greedy
+  decoding makes every run deterministic and is the same for all conditions, but
+  absolute accuracies may differ slightly from a sampled evaluation such as the
+  paper's. A left-padded batched path exists, but
   on `llama-3.2-1b-har-sp` the `--check-batching` comparison failed in the Colab run
   (6 of 8 labels identical to single-sample generation; console output, not saved),
   so all reported results use `--batch-size 1` and the script refuses larger batches
@@ -96,7 +127,8 @@ greedy decoding one sample at a time (`notebooks/run_on_colab.ipynb`, T4 GPU).
 Every rationale ended in a parseable label. All numbers below come from
 `python scripts/analyze.py results/predictions_llama-3.2-1b-har-sp.jsonl`, which
 writes them to `results/predictions_llama-3.2-1b-har-sp.analysis.json`; CI recomputes
-them and fails if they change. The run's sample and donor indices are in the
+them and fails if they change. The classifier scores come from
+`results/stats_baseline.json` and `results/channel_baseline.json`. The run's sample and donor indices are in the
 `.manifest.json` next to the predictions.
 
 | Condition | Series | Statistics | Accuracy (95% Wilson CI) | Macro-F1 | Follows series | Follows statistics |
@@ -129,6 +161,26 @@ to 0.38, about the level of replacing the series with noise (0.36): the series
 contributes, and its contribution depends on the order of the time steps (or the
 encoder treats a shuffled series much like noise).
 
+Which classes depend on which channel shows in the accuracy per true class:
+
+| Condition | biking | lying | running | sitting | standing | walking | walking_down | walking_up |
+|---|---|---|---|---|---|---|---|---|
+| `original` | 0.88 | 0.24 | 0.82 | 0.86 | 0.68 | 0.88 | 0.36 | 0.32 |
+| `shuffled_time` | 0.86 | 0.22 | 0.82 | 0.68 | 0.36 | 0.10 | 0.00 | 0.00 |
+| `noise_signal` | 0.84 | 0.28 | 0.80 | 0.60 | 0.32 | 0.06 | 0.00 | 0.00 |
+| `signal_from_other` | 0.30 | 0.12 | 0.76 | 0.68 | 0.50 | 0.46 | 0.22 | 0.06 |
+| `stats_from_other` | 0.38 | 0.06 | 0.22 | 0.16 | 0.12 | 0.36 | 0.06 | 0.04 |
+| `no_stats` | 0.92 | 0.00 | 0.04 | 0.30 | 0.12 | 0.72 | 0.04 | 0.06 |
+| `noise_no_stats` | 1.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+`running` and `sitting` keep most of their accuracy with a noise series as long as
+the true statistics are there. The three walking classes collapse to 0–0.10 as soon
+as the series is shuffled or replaced: they are read from the temporal pattern.
+`biking` is the model's fallback answer. It is the only answer in `noise_no_stats`
+and 190 of the 400 answers in `noise_signal`, so its high accuracy under noise
+reflects that default as much as the statistics. Without `biking`, `noise_signal`
+accuracy is 103 / 350 = 0.29.
+
 Pooling both swap conditions and grouping the answers by the class the statistics
 come from (series wins vs statistics wins):
 
@@ -151,7 +203,7 @@ are also the three labels the model rarely gives even on unperturbed input (17�
 of 400 answers each, against 50 true samples), so "following" their statistics is
 capped by the model's own label prior, not only by what it reads in the series.
 
-**Against the shortcut, the gap is small and its significance depends on the
+**Against the six numbers, the gap is small and its significance depends on the
 baseline.** On the same 400 samples OpenTSLM reaches 0.630 and the gradient-boosting
 classifier that sees only the six numbers in the prompt reaches 0.598. They give the
 same label on 75% of the samples; in a paired comparison 41 samples are right only
@@ -159,7 +211,14 @@ for the model and 28 only for the classifier (exact McNemar p = 0.15). With
 scikit-learn 1.9.1 the classifier reaches 0.580 instead and the same test gives
 p = 0.03, so "barely ahead" is the safer reading than "no better". The model also
 uses the statistics only coarsely: given the true statistics and a noise series it
-reaches 0.36, while the classifier gets 0.60 from the same six numbers.
+reaches 0.36 (0.29 without its fallback class `biking`), while the classifier gets
+0.60 from the same six numbers.
+
+**The model uses less than its inputs offer.** A simple classifier on both
+channels reaches 0.71 on the same samples, and the series alone carries about as
+much as the statistics (see *How much each channel carries on its own*). So the
+model's reliance on the statistics is not forced by an uninformative series: it
+under-uses a series that is informative.
 
 Limits of what this shows:
 
@@ -168,6 +227,12 @@ Limits of what this shows:
   model never saw, so it is weaker evidence than the swap conditions.
 * About 45% of answers under a swap follow neither class; the probe measures which
   channel wins when one does, not why the others go elsewhere.
+* One draw of the 400 samples and of the donors, and both swap conditions use the
+  same (sample, donor) pairs. With 400 samples the intervals are about ±5 points;
+  repeating with other seeds would show how much the counts move.
+* The rationales themselves are not analysed. Whether they describe the channel
+  the answer actually follows is open, and the teacher-label point above makes it
+  worth asking.
 * The finding is about this trained checkpoint and its prompt format, not about the
   architecture: a model trained without the statistics in the text, or with them
   randomised, would answer a different question.
@@ -180,8 +245,15 @@ Local, CPU only (data, baseline, tests):
 pip install -r requirements.txt
 python scripts/download_data.py
 python scripts/stats_baseline.py
+python scripts/channel_baseline.py   # about a minute
 pytest
 ```
+
+The statistics are computed with torch when it is installed, as OpenTSLM does, and
+with a NumPy fallback otherwise. The fallback rounds a few values differently: the
+logistic regression gives 0.352 instead of 0.355 on the subset, and the
+series-based scores move by about 0.02. To match the committed numbers exactly,
+also install CPU torch: `pip install torch --index-url https://download.pytorch.org/whl/cpu`.
 
 The model runs need a GPU: open `notebooks/run_on_colab.ipynb` in Colab. The base
 LLMs are gated on Hugging Face, so accept the Llama 3.2 (or Gemma 3) licence and
@@ -197,7 +269,7 @@ indices). `check_against_opentslm.py --out` saves the input check, as in
 
 ```
 src/        rebuild OpenTSLM's inputs, conditions, sampling, metrics (NumPy; torch when installed)
-scripts/    download_data, stats_baseline, check_against_opentslm, run_probe, analyze
+scripts/    download_data, stats_baseline, channel_baseline, check_against_opentslm, run_probe, analyze
 notebooks/  Colab runner
 tests/      unit tests for every condition and metric
 results/    baseline scores, input check, model predictions, manifest and analysis
